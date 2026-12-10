@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# CodeRabbit (AI pull-request reviewer) settings for this repo.
+# It's an extra reviewer, not a replacement: humans still decide, and its
+# suggestions get verified like any other result.
+
+language: "en-US"
+
+reviews:
+  # "chill" = fewer nitpicks, focus on things that matter.
+  profile: "chill"
+  auto_review:
+    enabled: true
+
+  # Reviewing test code needs a tester's eye, so give it SDET-specific guidance.
+  path_instructions:
+    - path: "tests/**/*.ts"
+      instructions: |
+        These are Playwright end-to-end tests. Review them for test reliability:
+        - Flag hard waits (page.waitForTimeout, sleeps) - prefer web-first assertions.
+        - Flag missing `await` on Playwright actions and expect() calls.
+        - Flag assertions that can never fail (e.g. comparing a value to itself).
+        - Flag tests that depend on shared seed data or on other tests' order;
+          tests should create their own data (see the seedCampaign fixture).
+        - Prefer role/label locators (getByRole, getByLabel) over CSS classes.
+        - Known-bug tests use test.fail(): check each one asserts the CORRECT
+          behaviour, so it flips to "unexpectedly passed" when the bug is fixed.
+
+    - path: "scripts/**/*.mjs"
+      instructions: |
+        Suite-quality scripts (mutation testing, fix verification). They copy
+        the app to a temp folder and must never modify or delete the real
+        source or node_modules. Flag anything that could.
+
+    - path: "src/**"
+      instructions: |
+        This is the application under test and is intentionally left as
+        shipped (its bugs are documented in docs/FINDINGS.md). Don't suggest
+        fixing app code in a test-only change.
