@@ -1,5 +1,7 @@
+# GitHub Actions pipeline: runs the tests automatically on GitHub's machines.
 name: E2E
 
+# When it runs:
 on:
   pull_request:
   push:
@@ -13,11 +15,13 @@ on:
         type: boolean
         default: false
 
+# A newer push to the same branch cancels the older, still-running pipeline.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Job 1: the test suite (every push and pull request).
   e2e:
     name: Playwright (regression + known bugs)
     runs-on: ubuntu-latest
@@ -34,7 +38,7 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile # exact versions from the lockfile
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4
@@ -42,7 +46,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps chromium webkit # browsers + Linux libraries
 
       # Playwright's webServer builds (`next build --no-lint`) and serves the app.
       - name: Run E2E suite
@@ -50,6 +54,7 @@ jobs:
         env:
           CI: "true"
 
+      # Keep the reports even when tests fail, to debug from the browser.
       - name: Upload HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -66,6 +71,7 @@ jobs:
           path: test-results/
           retention-days: 14
 
+  # Job 2: suite-quality checks (nightly, or on demand). Too slow for every push.
   mutation:
     name: Suite quality (mutation test + fix verification)
     if: github.event_name == 'schedule' || inputs.mutation
@@ -83,7 +89,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:mutation
+      - run: pnpm test:mutation # plant 10 bugs; the suite must catch each one
       - name: Publish mutation report to job summary
         if: ${{ !cancelled() }}
         run: cat mutation-results/report.md >> "$GITHUB_STEP_SUMMARY"

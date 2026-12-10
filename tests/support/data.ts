@@ -1,7 +1,10 @@
 import dayjs from "dayjs";
 import path from "node:path";
 
-/** Seeded accounts from src/lib/mock-db.ts. */
+/**
+ * The two test accounts hard-coded in the app (src/lib/mock-db.ts), the
+ * campaigns each one owns, and where auth.setup.ts saves each one's login.
+ */
 export const USERS = {
   customerOne: {
     username: "1@test.com",
@@ -15,16 +18,12 @@ export const USERS = {
     ownCampaigns: ["Campaign Three", "Campaign Four"],
     storageState: path.join(__dirname, "..", ".auth", "customer-two.json"),
   },
-} as const;
+} as const; // `as const` = read-only, exact values (TypeScript only)
 
+/** Either "customerOne" or "customerTwo" - the keys of USERS. */
 export type UserKey = keyof typeof USERS;
 
-/** Seeded campaign ids, used for URL-level (direct navigation) checks. */
-export const SEED_CAMPAIGN_IDS = {
-  customerOne: ["1", "2", "5"],
-  customerTwo: ["3", "4"],
-} as const;
-
+/** The shape of one campaign as the tests fill and read it (Python: a TypedDict). */
 export interface CampaignData {
   name: string;
   budget: string;
@@ -41,6 +40,7 @@ export interface CampaignData {
   zipCode: string;
 }
 
+/** Formats a date the way the date picker displays it, e.g. 01/15/2027. */
 export const formatPickerDate = (d: dayjs.Dayjs) => d.format("MM/DD/YYYY");
 
 /**
@@ -53,7 +53,11 @@ export function uniqueName(prefix = "E2E") {
   return `${prefix} ${Date.now().toString(36)}-${rand}`;
 }
 
-/** Builds a valid campaign. Future dates avoid the pickers' `disablePast`. */
+/**
+ * Builds a valid campaign with a unique name. Pass `overrides` to change any
+ * field, e.g. buildCampaign({ zipCode: "ABCDE" }) for a negative test.
+ * Dates are in the future because the date pickers don't allow past dates.
+ */
 export function buildCampaign(overrides: Partial<CampaignData> = {}): CampaignData {
   return {
     name: uniqueName(),
@@ -68,6 +72,6 @@ export function buildCampaign(overrides: Partial<CampaignData> = {}): CampaignDa
     state: "Colorado",
     city: "Denver",
     zipCode: "80202",
-    ...overrides,
+    ...overrides, // anything passed in replaces the default above
   };
 }

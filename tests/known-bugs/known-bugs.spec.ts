@@ -22,18 +22,24 @@ import { CampaignForm, CampaignsPage, LoginPage } from "../support/pages";
  *   - scripts/verify-fixes.mjs applies each proposed fix and checks that
  *     exactly the matching test (by its `finding` annotation) flips.
  */
+// Marks the current test as "expected to fail" (Python: @pytest.mark.xfail(strict=True)),
+// unless VERIFY_KNOWN_BUGS=1 is set, in which case it runs as a normal test.
 const expectBug = (reason: string) => {
   if (process.env.VERIFY_KNOWN_BUGS !== "1") test.fail(true, reason);
 };
 
+// Test options: the @known-bug tag (to run/skip these as a group) and a link
+// to the finding. verify-fixes.mjs reads this link to match tests to fixes.
 const knownBug = (id: string) => ({
   tag: "@known-bug",
   annotation: { type: "finding", description: `docs/FINDINGS.md#${id.toLowerCase()}` },
 });
 
 test.describe("F-01 · Cross-tenant campaign access (IDOR)", () => {
-  test.use({ storageState: USERS.customerTwo.storageState });
+  test.use({ storageState: USERS.customerTwo.storageState }); // logged in as customer TWO
 
+  // Checks: customer two can't open customer one's campaign by typing its URL.
+  // Should: "Oops!" not-found page. Today: customer one's campaign is shown.
   test("customer two cannot open customer one's campaign by URL", knownBug("F-01"), async ({ page }) => {
     expectBug("F-01: getCampaignById ignores the userId - any campaign id is readable");
 
@@ -47,13 +53,16 @@ test.describe("F-01 · Cross-tenant campaign access (IDOR)", () => {
 });
 
 test.describe("F-02 · Session cookie can be forged", () => {
+  // Checks: a fake session cookie (made up by hand, never issued by the
+  // server) does not log anyone in.
+  // Should: redirect to /login. Today: it logs in as customer two.
   test("a hand-crafted, unsigned SESSION_TOKEN is not accepted", knownBug("F-02"), async ({ browser, baseURL }) => {
     expectBug("F-02: the session token is plain JSON with no signature");
 
     // No login at all. We simply claim to be user "2".
     const forged = { expires: "2099-01-01T00:00:00.000Z", id: "2", roles: ["customer"], firstName: "x", lastName: "y" };
-    const context = await browser.newContext();
-    await context.addCookies([
+    const context = await browser.newContext(); // a fresh browser session, never logged in
+    await context.addCookies([ // plant the fake cookie in it
       { name: "SESSION_TOKEN", value: encodeURIComponent(JSON.stringify(forged)), url: baseURL! },
     ]);
     const page = await context.newPage();
@@ -66,8 +75,10 @@ test.describe("F-02 · Session cookie can be forged", () => {
 });
 
 test.describe("Campaign edits", () => {
-  test.use({ storageState: USERS.customerOne.storageState });
+  test.use({ storageState: USERS.customerOne.storageState }); // logged in as customer one
 
+  // Checks: clicking Save without changing anything keeps the campaign's dates.
+  // Should: dates unchanged. Today: start and end dates get swapped.
   test("F-03 · saving a campaign without changes keeps its start and end dates", knownBug("F-03"), async ({
     page,
     seedCampaign,
@@ -75,13 +86,15 @@ test.describe("Campaign edits", () => {
     expectBug("F-03: MockDb.updateCampaign swaps startDate and endDate");
 
     const { id, data } = await seedCampaign();
-    await (await CampaignForm.gotoEdit(page, id)).submit();
+    await (await CampaignForm.gotoEdit(page, id)).submit(); // open it and Save, changing nothing
     await new CampaignsPage(page).expectLoaded();
 
-    const after = await (await CampaignForm.gotoEdit(page, id)).read();
+    const after = await (await CampaignForm.gotoEdit(page, id)).read(); // reopen, read what was saved
     expect({ start: after.startDate, end: after.endDate }).toEqual({ start: data.startDate, end: data.endDate });
   });
 
+  // Checks: changing a campaign's devices (CTV -> Web Browser) is saved.
+  // Should: Web Browser. Today: still CTV, although the app says it saved.
   test("F-04 · changing a campaign's devices is persisted", knownBug("F-04"), async ({ page, seedCampaign }) => {
     expectBug("F-04: MockDb.updateCampaign always keeps the existing devices");
 
@@ -96,6 +109,8 @@ test.describe("Campaign edits", () => {
 });
 
 test.describe("F-05 · Create page is not protected", () => {
+  // Checks: a visitor who is NOT logged in can't open the create-campaign page.
+  // Should: redirect to /login. Today: the form opens (and loses input on submit).
   test("anonymous visitor is redirected to login from /customer/campaigns/create", knownBug("F-05"), async ({ page }) => {
     expectBug("F-05: the create page never calls assertSession()");
 
@@ -107,6 +122,8 @@ test.describe("F-05 · Create page is not protected", () => {
 /* ---- Additional observations (appendix of FINDINGS.md) ---- */
 
 test.describe("Additional observations", () => {
+  // Checks: the password is case-sensitive ("TEST123" must not work for "Test123").
+  // Should: login error. Today: it logs in.
   test("A-1 · password check is case-sensitive", knownBug("A-1"), async ({ page }) => {
     expectBug("A-1: MockAuthService lower-cases both passwords before comparing");
 
@@ -119,6 +136,8 @@ test.describe("Additional observations", () => {
   test.describe(() => {
     test.use({ storageState: USERS.customerOne.storageState });
 
+    // Checks: a budget that isn't a number ("lots of money") is rejected.
+    // Should: Budget error. Today: it's accepted.
     test("A-2 · a non-numeric budget is rejected", knownBug("A-2"), async ({ page }) => {
       expectBug("A-2: budget regex /[0-9]*/ is unanchored and matches any string");
 
@@ -129,6 +148,8 @@ test.describe("Additional observations", () => {
       await expect(page).toHaveURL(/\/create$/);
     });
 
+    // Checks: a valid US ZIP+4 code (80134-1234) is accepted.
+    // Should: campaign saved. Today: rejected as "Invalid".
     test("A-3 · a ZIP+4 code (80134-1234) is accepted", knownBug("A-3"), async ({ page }) => {
       expectBug("A-3: zip regex expects 3 digits after the dash instead of 4");
 
@@ -136,7 +157,7 @@ test.describe("Additional observations", () => {
       const data = buildCampaign({ zipCode: "80134-1234" });
       await form.fill(data);
       await form.submit();
-      await new CampaignsPage(page).expectLoaded();
+      await new CampaignsPage(page).expectLoaded(); // back on the dashboard = it was saved
     });
   });
 });

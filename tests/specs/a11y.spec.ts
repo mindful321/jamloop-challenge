@@ -16,23 +16,29 @@ const pages = [
   { name: "edit campaign", path: "/customer/campaigns/1", auth: USERS.customerOne.storageState },
 ];
 
+// One test is generated per page in the list above (4 tests).
 for (const { name, path, auth } of pages) {
   test.describe(`Accessibility · ${name}`, { tag: ["@a11y", "@regression"] }, () => {
-    if (auth) test.use({ storageState: auth });
+    if (auth) test.use({ storageState: auth }); // logged-in pages start logged in
 
+    // Checks: the page has no serious or critical accessibility problems
+    // under the WCAG 2.1 A/AA rules (scanned by axe-core).
     test(`${name} has no serious or critical WCAG A/AA violations`, async ({ page }, testInfo) => {
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      await page.waitForLoadState("networkidle"); // let the page finish loading before scanning
 
+      // Run the axe-core scanner on the page, limited to WCAG 2.1 A and AA rules.
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
 
+      // Save the full results in the HTML report, so even non-blocking issues can be reviewed.
       await testInfo.attach("axe-results.json", {
         body: JSON.stringify(results.violations, null, 2),
         contentType: "application/json",
       });
 
+      // Fail only on serious/critical problems; the message lists each one.
       const blocking = results.violations
         .filter((v) => v.impact === "serious" || v.impact === "critical")
         .map((v) => `${v.impact}: ${v.id} (${v.nodes.length} nodes) - ${v.help}`);

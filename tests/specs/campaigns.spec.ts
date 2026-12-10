@@ -10,8 +10,12 @@ import { CampaignForm, sortedLists } from "../support/pages";
  * mode for an ad platform (wrong flight dates / devices = wasted spend).
  */
 test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
+  // Every test in this group starts ALREADY LOGGED IN as customer one,
+  // using the cookies saved by tests/auth.setup.ts.
   test.use({ storageState: USERS.customerOne.storageState });
 
+  // Checks: the core flow - create a campaign with every field filled, then
+  // confirm the dashboard row AND the saved record match what was typed.
   test("create a campaign: it appears in the list and every field persists", { tag: "@smoke" }, async ({
     page,
     campaignsPage,
@@ -20,9 +24,9 @@ test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
     await campaignsPage.createButton.click();
     await expect(page).toHaveURL(/\/customer\/campaigns\/create$/);
 
-    const data = buildCampaign();
+    const data = buildCampaign(); // valid test data with a unique name
     const form = new CampaignForm(page, "create-campaign-form");
-    await form.fill(data);
+    await form.fill(data); // types/selects every field
     await form.submit();
 
     // List view reflects the new campaign.
@@ -32,23 +36,27 @@ test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
     expect(row.publishers).toBe(data.publishers.join(", "));
     expect(row.devices).toBe(data.devices.join(", "));
 
-    // Detail view holds exactly what the customer entered.
+    // Detail view holds exactly what the customer entered: read every field
+    // back and compare the whole object (sortedLists ignores option order).
     await campaignsPage.open(data.name);
     expect(await CampaignForm.forEdit(page).read()).toEqual(sortedLists(data));
   });
 
+  // Checks: editing saves the changed fields and leaves the other fields
+  // untouched. Uses its own fresh campaign so shared seed data is never changed.
   test("edit a campaign's details: changes persist and nothing else changes", async ({
     page,
     seedCampaign,
     campaignsPage,
   }) => {
-    const { id, data } = await seedCampaign();
+    const { id, data } = await seedCampaign(); // creates a new campaign, returns its id + data
     const form = await CampaignForm.gotoEdit(page, id);
     const changes = { name: `${data.name} (edited)`, budget: "9999", city: "Boulder" };
     await form.fill(changes);
     await form.submit();
     await campaignsPage.expectLoaded();
 
+    // Reopen the campaign and read what was actually saved.
     await campaignsPage.open(changes.name);
     const persisted = await CampaignForm.forEdit(page).read();
     expect(persisted.name).toBe(changes.name);
@@ -63,9 +71,11 @@ test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
     }
   });
 
+  // Checks: submitting an empty form shows an error on every required field
+  // and does not submit.
   test("required fields are enforced and nothing is created", async ({ page }) => {
     const form = await CampaignForm.gotoCreate(page);
-    await form.submit();
+    await form.submit(); // submit without filling anything in
 
     for (const label of ["Name", "Budget", "Country", "State", "City", "Zip Code"]) {
       await expect(form.errorFor(label), `${label} should show an error`).toBeVisible();
@@ -77,9 +87,11 @@ test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
     await expect(page).toHaveURL(/\/create$/);
   });
 
+  // Checks: a campaign that ends before it starts is blocked with a clear message.
   test("end date before start date is rejected", async ({ page }) => {
     const form = await CampaignForm.gotoCreate(page);
     const data = buildCampaign();
+    // Copy the valid data but swap the two dates ({ ...data } = copy, like {**data} in Python).
     await form.fill({ ...data, startDate: data.endDate, endDate: data.startDate });
     await form.submit();
 
@@ -87,6 +99,7 @@ test.describe("Campaign lifecycle", { tag: "@regression" }, () => {
     await expect(page).toHaveURL(/\/create$/);
   });
 
+  // Checks: a zip code that isn't digits (ABCDE) is rejected.
   test("invalid zip code is rejected", async ({ page }) => {
     const form = await CampaignForm.gotoCreate(page);
     await form.fill(buildCampaign({ zipCode: "ABCDE" }));

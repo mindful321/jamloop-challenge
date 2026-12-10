@@ -8,13 +8,15 @@ import { LoginPage } from "./support/pages";
  * session cookie to disk. Specs reuse it via `test.use({ storageState })`,
  * so only the auth specs pay the cost of the login form.
  */
+// One setup step per user (customerOne, customerTwo).
 for (const [key, user] of Object.entries(USERS)) {
+  // Checks: the user can log in; then saves their session for other tests.
   setup(`authenticate ${key}`, async ({ page, baseURL }) => {
     const login = new LoginPage(page);
     await login.goto();
     await login.login(user.username, user.password);
-    await expect(page).toHaveURL(/\/customer\/campaigns$/);
-    await page.context().storageState({ path: user.storageState });
+    await expect(page).toHaveURL(/\/customer\/campaigns$/); // login worked
+    await page.context().storageState({ path: user.storageState }); // save cookies to a JSON file
     if (baseURL?.startsWith("http:")) relaxSecureCookies(user.storageState);
   });
 }

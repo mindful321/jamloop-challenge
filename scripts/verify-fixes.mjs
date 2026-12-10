@@ -181,6 +181,8 @@ function main() {
   console.log(`Preparing working copy in ${harness.WORK}`);
   harness.prepareWorkdir();
 
+  // Step 1: with no fix applied, every test must behave as expected
+  // (regression tests pass, known-bug tests fail as expected).
   console.log("Baseline (no fix): every test, including known bugs, must meet expectations...");
   const baseline = harness.run("baseline", SUITE);
   if (baseline.error || baseline.unexpected.length) {
@@ -189,6 +191,7 @@ function main() {
   }
   console.log(`  ok (${baseline.stats.expected} tests, ${baseline.seconds}s)`);
 
+  // Step 2: for each fix - fresh copy, apply the fix, run every test.
   const rows = [];
   for (const fix of fixes) {
     harness.resetSrc();
@@ -202,6 +205,8 @@ function main() {
     if (r.error) {
       status = "ERROR";
     } else {
+      // "flipped" = this fix's own known-bug test, which now unexpectedly passes.
+      // "collateral" = any OTHER test whose result changed (must be none).
       flipped = r.unexpected.filter((t) => t.finding === fix.id);
       collateral = r.unexpected.filter((t) => t.finding !== fix.id);
       status = flipped.length === 1 && collateral.length === 0 ? "VERIFIED" : "FAILED";
@@ -211,6 +216,7 @@ function main() {
     rows.push({ ...fix, status, flipped, collateral, error: r.error, attempts: r.attempts });
   }
 
+  // Step 3: write the results table to fix-results/report.md.
   const verified = rows.filter((r) => r.status === "VERIFIED").length;
   const files = (f) => [...new Set(f.edits.map((e) => `\`${e.file}\``))].join("<br>");
   const verdict = (r) =>

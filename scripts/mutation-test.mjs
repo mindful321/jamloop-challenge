@@ -21,6 +21,7 @@ const harness = createHarness({
   resultsDir: "mutation-results",
   port: process.env.MUTATION_PORT ?? 3100,
 });
+// Which tests to run: the regression suite (everything except known-bug and a11y tests).
 const SUITE = ["--grep-invert", "@known-bug|@a11y"];
 
 /** Each mutant is a regression a real developer could plausibly ship. */
@@ -108,12 +109,14 @@ const MUTANTS = [
 ];
 
 function main() {
+  // Optional: run only some mutants, e.g. `node scripts/mutation-test.mjs M2 M5`.
   const only = process.argv.slice(2);
   const mutants = only.length ? MUTANTS.filter((m) => only.includes(m.id)) : MUTANTS;
 
   console.log(`Preparing working copy in ${harness.WORK}`);
   harness.prepareWorkdir();
 
+  // Step 1: the unmodified app must pass, or the results below mean nothing.
   console.log("Baseline (no mutation)...");
   const baseline = harness.run("baseline", SUITE);
   if (baseline.error || baseline.unexpected.length) {
@@ -122,6 +125,8 @@ function main() {
   }
   console.log(`  green (${baseline.stats.expected} tests, ${baseline.seconds}s)`);
 
+  // Step 2: for each mutant - fresh copy, plant ONE bug, run the suite.
+  // Any test failing = KILLED (caught). All passing = SURVIVED (a gap).
   const rows = [];
   for (const m of mutants) {
     harness.resetSrc();
@@ -134,6 +139,7 @@ function main() {
     rows.push({ ...m, status, killedBy, error: r.error, attempts: r.attempts });
   }
 
+  // Step 3: write the score and the table to mutation-results/report.md.
   const killed = rows.filter((r) => r.status === "KILLED").length;
   const score = Math.round((killed / rows.length) * 100);
   const result = (r) => (r.status === "KILLED" ? "✅ killed" : r.status === "SURVIVED" ? "❌ survived" : "⚠️ error");
