@@ -4,6 +4,18 @@ Playwright + TypeScript end-to-end tests for the JamLoop campaign app, plus a
 quality findings report. The original app README is preserved at
 [`docs/APP_README.md`](docs/APP_README.md).
 
+## My approach
+
+Alongside the automated tests, I used the app like a customer would: logging
+in, creating a campaign, editing it. I also tried to break the forms, because
+that's where bad data gets in. That's how I found that the address fields
+accept anything: "Florida" as a country, "Narnia" as a state, a Colorado ZIP
+for a Florida address. For an ad platform, that's the targeting itself
+([finding A-12](docs/FINDINGS.md#additional-observations)).
+
+I used Claude Code throughout, the way I'd expect to work at JamLoop. My rule
+was: don't trust a result until it's verified.
+
 | Deliverable | Where |
 |---|---|
 | Automated tests | [`tests/`](tests) |
