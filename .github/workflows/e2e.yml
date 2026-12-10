@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mutation:
-        description: "Also run the mutation test"
+        description: "Also run the mutation test and fix verification"
         type: boolean
         default: false
 
@@ -67,11 +67,11 @@ jobs:
           retention-days: 14
 
   mutation:
-    name: Mutation test (does the suite catch real regressions?)
+    name: Suite quality (mutation test + fix verification)
     if: github.event_name == 'schedule' || inputs.mutation
     needs: e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -92,3 +92,14 @@ jobs:
         with:
           name: mutation-report
           path: mutation-results/
+      # Does each proposed fix flip exactly its own known-bug test, and break nothing?
+      - run: pnpm test:fixes
+        if: ${{ !cancelled() }}
+      - name: Publish fix verification report to job summary
+        if: ${{ !cancelled() }}
+        run: cat fix-results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: fix-verification-report
+          path: fix-results/

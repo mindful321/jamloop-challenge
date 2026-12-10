@@ -5,8 +5,8 @@ import { CampaignForm, CampaignsPage, LoginPage } from "../support/pages";
 /*
  * EXECUTABLE FINDINGS
  * -------------------
- * Every finding in docs/FINDINGS.md has a reproduction here, written as the
- * test we WANT to pass, and marked `test.fail()`:
+ * Findings F-01..F-05 and A-1..A-3 in docs/FINDINGS.md have a reproduction
+ * here, written as the test we WANT to pass, and marked `test.fail()`:
  *
  *   - Today:   the assertion fails  -> Playwright reports "expected failure" -> suite is green.
  *   - Fixed:   the assertion passes -> Playwright reports "expected to fail, but passed" -> suite is RED.
@@ -14,12 +14,13 @@ import { CampaignForm, CampaignsPage, LoginPage } from "../support/pages";
  * That red is intentional: it tells whoever fixed the bug to delete the
  * `test.fail()` line, which promotes the reproduction into a permanent
  * regression test. The findings doc therefore can never silently go stale.
- */
-/*
- * Guard against "false expected failures": test.fail() is satisfied by ANY
- * failure, including a broken selector. Run with VERIFY_KNOWN_BUGS=1 to drop
- * the annotation and see each test fail for real, then check the failure
- * points at the bug assertion (the `// <- bug` lines), not at setup.
+ *
+ * Two guards against "false expected failures" (test.fail() is satisfied by
+ * ANY failure, including a broken selector):
+ *   - VERIFY_KNOWN_BUGS=1 drops the annotation so each test fails for real;
+ *     the failure must point at the final assertion(s), not at setup.
+ *   - scripts/verify-fixes.mjs applies each proposed fix and checks that
+ *     exactly the matching test (by its `finding` annotation) flips.
  */
 const expectBug = (reason: string) => {
   if (process.env.VERIFY_KNOWN_BUGS !== "1") test.fail(true, reason);
@@ -38,7 +39,10 @@ test.describe("F-01 · Cross-tenant campaign access (IDOR)", () => {
 
     await page.goto("/customer/campaigns/1"); // owned by customer one
     await expect(page.getByRole("heading", { name: "Oops!" })).toBeVisible();
-    await expect(page.getByLabel("Name", { exact: true })).not.toHaveValue("Campaign One");
+    // The form must not render at all. (An earlier `not.toHaveValue("Campaign One")`
+    // needed the field to EXIST, so this test could never pass even after the
+    // correct fix - caught by scripts/verify-fixes.mjs.)
+    await expect(page.locator("#update-campaign-form")).toHaveCount(0);
   });
 });
 

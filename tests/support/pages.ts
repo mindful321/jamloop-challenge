@@ -182,10 +182,18 @@ export class CampaignForm {
     await this.combobox(label).click();
     const listbox = this.page.getByRole("listbox");
     await expect(listbox).toBeVisible();
-    for (const option of await listbox.getByRole("option").all()) {
-      const name = (await option.textContent())?.trim() ?? "";
-      const selected = (await option.getAttribute("aria-selected")) === "true";
-      if (selected !== values.includes(name)) await option.click();
+    // Read every option's state in ONE round trip (was 2 per option), then
+    // click only the ones that need toggling. Clicking an option doesn't close
+    // a multi-select or reorder it, so indexes stay valid.
+    const options = listbox.getByRole("option");
+    const states = await options.evaluateAll((els) =>
+      els.map((el) => ({
+        name: el.textContent?.trim() ?? "",
+        selected: el.getAttribute("aria-selected") === "true",
+      })),
+    );
+    for (const [i, { name, selected }] of states.entries()) {
+      if (selected !== values.includes(name)) await options.nth(i).click();
     }
     await this.page.keyboard.press("Escape");
     await expect(listbox).toBeHidden();

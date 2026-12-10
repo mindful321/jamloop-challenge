@@ -49,3 +49,4 @@ next-env.d.ts
 /blob-report/
 /tests/.auth/
 /mutation-results/
+/fix-results/

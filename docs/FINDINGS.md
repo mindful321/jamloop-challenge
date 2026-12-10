@@ -14,6 +14,13 @@ silently drift out of date.
 Run them: `pnpm test:known-bugs`. Prove each fails for the right reason (not a
 broken selector): `pnpm test:known-bugs:verify`.
 
+**The proposed fixes are verified too.** `pnpm test:fixes` applies each "Fix"
+below to a copy of the app and confirms that exactly that finding's test flips
+and every regression test still passes. Results:
+[`docs/FIX_VERIFICATION.md`](FIX_VERIFICATION.md). The exact patches live in
+[`scripts/verify-fixes.mjs`](../scripts/verify-fixes.mjs), ready for a developer
+to use.
+
 | ID | Finding | Type | Severity |
 |----|---------|------|----------|
 | [F-01](#f-01) | Any customer can read any other customer's campaign by URL | Security / functional | **High** |
@@ -92,7 +99,9 @@ now does.)
 
 **Root cause.** `getSession()` does `JSON.parse(cookie)` (`src/utils/auth.ts`).
 **Fix:** sign the token (e.g. JWT/`iron-session`) or store an opaque session id
-server-side; derive expiry server-side.
+server-side; derive expiry server-side. The verified minimal version
+HMAC-signs the cookie with a server secret, compares signatures in constant
+time, and rejects expired tokens (about 20 lines, in `verify-fixes.mjs`).
 
 **Test:** `F-02 · Session cookie can be forged`
 
@@ -184,7 +193,8 @@ session), but a frustrating, trust-eroding loss of work - and it shows auth is
 enforced per-page by convention rather than centrally, which is how F-01-style
 gaps creep in.
 
-**Fix.** Enforce auth once in `src/app/customer/layout.tsx` (or Next
+**Fix.** Minimal (verified): call `assertSession()` at the top of the create
+page. Better long-term: enforce auth once in `src/app/customer/layout.tsx` (or Next
 middleware) for every `/customer/*` route.
 
 **Test:** `F-05 · Create page is not protected` (found by the automation, not by

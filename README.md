@@ -10,13 +10,14 @@ quality findings report. The original app README is preserved at
 | Quality findings | [`docs/FINDINGS.md`](docs/FINDINGS.md) |
 | CI pipeline | [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) |
 | Mutation test of the suite | [`scripts/mutation-test.mjs`](scripts/mutation-test.mjs) → [`docs/MUTATION_REPORT.md`](docs/MUTATION_REPORT.md) |
+| Verification of the proposed fixes | [`scripts/verify-fixes.mjs`](scripts/verify-fixes.mjs) → [`docs/FIX_VERIFICATION.md`](docs/FIX_VERIFICATION.md) |
 
 **At a glance:** 28 tests (20 regression, 8 executable findings) in Chromium,
-plus the 7 `@smoke` tests again in WebKit · ~30s for the full run · 0 flakes
+plus the 7 `@smoke` tests again in WebKit · ~30s locally, ~3 min on GitHub's runners · 0 flakes
 in 424 parallel executions (`--repeat-each=6`, twice) · the regression suite catches
 **10 out of 10** ([report](docs/MUTATION_REPORT.md)) deliberately injected regressions.
 
-Three things in this submission go beyond "tests + a bug list":
+Four things in this submission go beyond "tests + a bug list":
 
 1. **Findings are executable.** Each of the five main findings, and three of
    the additional observations, in `FINDINGS.md` has a test that
@@ -28,7 +29,15 @@ Three things in this submission go beyond "tests + a bug list":
    realistic regressions (tenant data leak, auth bypass, silent data loss...)
    into a copy of the app and checks the suite catches each one. It replaces
    "I think these tests are good" with a number.
-3. **Workflows were chosen by risk, not by page.** See the matrix below.
+3. **The proposed fixes are proven, not just suggested.** The mirror image of
+   mutation testing: `verify-fixes.mjs` applies each fix from `FINDINGS.md` to
+   a copy of the app and checks that **exactly one** test flips (that
+   finding's own known-bug test) and that nothing else breaks. On its first
+   run it caught a flaw in my own F-01 test: one assertion needed the edit
+   form to *exist*, so the test could never pass even after the correct fix.
+   The `test.fail()` would never have flipped, and the finding would have gone
+   stale without anyone noticing. Only applying the real fix could reveal that.
+4. **Workflows were chosen by risk, not by page.** See the matrix below.
 
 ---
 
@@ -51,6 +60,8 @@ npx pnpm@9.15.4 test:known-bugs   # the executable findings only
 npx pnpm@9.15.4 test:known-bugs:verify  # run findings WITHOUT test.fail() - each must fail at its bug assertion
 npx pnpm@9.15.4 test:a11y         # axe-core WCAG 2.1 A/AA scan of the 4 key pages
 npx pnpm@9.15.4 test:mutation     # mutation test (~10 min: one production build per mutant)
+npx pnpm@9.15.4 test:fixes        # apply each proposed fix; exactly its own test must flip (~8 min)
+node scripts/verify-fixes.mjs --check   # instant: do the fix patches still match the source?
 npx pnpm@9.15.4 test:report       # open the last HTML report (traces, screenshots, video on failure)
 ```
 
@@ -113,7 +124,10 @@ tests/
     a11y.spec.ts             @a11y  axe WCAG 2.1 A/AA
   known-bugs/
     known-bugs.spec.ts       @known-bug executable findings (test.fail)
-scripts/mutation-test.mjs    "who tests the tests?"
+scripts/
+  mutation-test.mjs          inject a bug  -> does the suite go red?
+  verify-fixes.mjs           apply a fix   -> does exactly the right test flip?
+  lib/harness.mjs            shared: temp copy of the app, patching, running Playwright
 ```
 
 - **Locators:** accessible role + label first (`getByRole`, `getByLabel`). That's
@@ -194,9 +208,14 @@ today:
 
 | Trigger | What runs | Why |
 |---|---|---|
-| Every PR and push to `main` | Full suite (regression + known-bugs + a11y) in Chromium, plus `@smoke` in WebKit | ~30s of test time; cheap enough to run everything |
-| Nightly (cron) | The above, then the **mutation test**, with the score published to the job summary | Too slow (~10 min) for every PR; nightly detects suite rot |
-| Manual (`workflow_dispatch`) | Optional mutation run | On-demand checks |
+| Every PR and push to `main` | Full suite (regression + known-bugs + a11y) in Chromium, plus `@smoke` in WebKit | ~3 min on GitHub's runners; cheap enough to run everything |
+| Nightly (cron) | The above, then the **mutation test** and **fix verification**, with both reports published to the job summary | Too slow (~15 min each on GitHub's runners) for every PR; nightly detects suite rot |
+| Manual (`workflow_dispatch`) | Optional suite-quality run | On-demand checks |
+
+Parallelism is sized to the app, not the machine: the app under test is a
+single Node process, so 8 local workers gave the same throughput as 4 (120s vs
+127s) while saturating the server (one page load took 22s and timed tests
+out). Local runs use 4 workers and CI uses 2.
 
 Details: pnpm and Playwright browser caching, `retries: 1` in CI only (a test
 that passes on retry is reported as **flaky**, not hidden), `forbidOnly`

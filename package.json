@@ -14,7 +14,8 @@
     "test:known-bugs:verify": "cross-env VERIFY_KNOWN_BUGS=1 playwright test --grep @known-bug",
     "test:a11y": "playwright test --grep @a11y",
     "test:mutation": "node scripts/mutation-test.mjs",
-    "test:report": "playwright show-report"
+    "test:report": "playwright show-report",
+    "test:fixes": "node scripts/verify-fixes.mjs"
   },
   "dependencies": {
     "@emotion/cache": "11.14.0",

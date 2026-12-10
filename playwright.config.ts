@@ -20,7 +20,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // The app under test is ONE Node process. Measured locally (16 cores):
+  // 8 workers 120s vs 4 workers 127s for the same run - near-identical
+  // throughput, but 8 saturates the server (a page load once took 22s and
+  // timed tests out). 4 keeps headroom; CI's 2-core runners use 2.
+  workers: process.env.CI ? 2 : 4,
   timeout: 30_000,
   expect: { timeout: 7_000 },
 
