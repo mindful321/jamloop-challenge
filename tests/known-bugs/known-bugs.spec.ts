@@ -1,11 +1,11 @@
 import { test, expect } from "../support/fixtures";
-import { USERS, buildCampaign } from "../support/data";
+import { USERS, buildCampaign, type CampaignData } from "../support/data";
 import { CampaignForm, CampaignsPage, LoginPage } from "../support/pages";
 
 /*
  * EXECUTABLE FINDINGS
  * -------------------
- * Findings F-01..F-05 and A-1..A-3 in docs/FINDINGS.md have a reproduction
+ * Findings F-01..F-05, A-1..A-3 and A-12 in docs/FINDINGS.md have a reproduction
  * here, written as the test we WANT to pass, and marked `test.fail()`:
  *
  *   - Today:   the assertion fails  -> Playwright reports "expected failure" -> suite is green.
@@ -159,5 +159,32 @@ test.describe("Additional observations", () => {
       await form.submit();
       await new CampaignsPage(page).expectLoaded(); // back on the dashboard = it was saved
     });
+
+    // A-12: geography is never checked against real places (found by manual
+    // exploratory testing). One test per field, so each flips on its own when
+    // that part is fixed - e.g. Country becoming a dropdown before ZIP checks exist.
+    const geography: { field: string; overrides: Partial<CampaignData>; why: string }[] = [
+      { field: "Country", overrides: { country: "Florida" }, why: "a US state entered as the country" },
+      { field: "State", overrides: { state: "Narnia" }, why: "a state that doesn't exist" },
+      { field: "City", overrides: { city: "12345" }, why: "digits instead of a city name" },
+      {
+        field: "Zip Code",
+        overrides: { state: "Florida", city: "Miami", zipCode: "80202" },
+        why: "a Colorado ZIP with state Florida",
+      },
+    ];
+    for (const { field, overrides, why } of geography) {
+      // Checks: a campaign targeting a place that doesn't exist is rejected.
+      // Should: an error on that field. Today: saved with no warning.
+      test(`A-12 · ${field} is validated (${why})`, knownBug("A-12"), async ({ page }) => {
+        expectBug("A-12: country/state/city only need to be non-empty; the ZIP is never checked against the state");
+
+        const form = await CampaignForm.gotoCreate(page);
+        await form.fill(buildCampaign(overrides)); // valid campaign except this one field
+        await form.submit();
+        await expect(form.errorFor(field)).toBeVisible();
+        await expect(page).toHaveURL(/\/create$/); // still on the form = not saved
+      });
+    }
   });
 });

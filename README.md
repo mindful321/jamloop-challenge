@@ -12,14 +12,14 @@ quality findings report. The original app README is preserved at
 | Mutation test of the suite | [`scripts/mutation-test.mjs`](scripts/mutation-test.mjs) → [`docs/MUTATION_REPORT.md`](docs/MUTATION_REPORT.md) |
 | Verification of the proposed fixes | [`scripts/verify-fixes.mjs`](scripts/verify-fixes.mjs) → [`docs/FIX_VERIFICATION.md`](docs/FIX_VERIFICATION.md) |
 
-**At a glance:** 28 tests (20 regression, 8 executable findings) in Chromium,
+**At a glance:** 32 tests (20 regression, 12 executable findings) in Chromium,
 plus the 7 `@smoke` tests again in WebKit · ~30s locally, ~3 min on GitHub's runners · 0 flakes
-in 424 parallel executions (`--repeat-each=6`, twice) · the regression suite catches
+in 472 parallel executions (`--repeat-each=6`, twice) · the regression suite catches
 **10 out of 10** ([report](docs/MUTATION_REPORT.md)) deliberately injected regressions.
 
 Four things in this submission go beyond "tests + a bug list":
 
-1. **Findings are executable.** Each of the five main findings, and three of
+1. **Findings are executable.** Each of the five main findings, and four of
    the additional observations, in `FINDINGS.md` has a test that
    asserts the *correct* behaviour and is marked `test.fail()`. The suite is
    green today; when a developer fixes a bug, its test flips to "unexpectedly
@@ -147,7 +147,7 @@ scripts/
   handling in http test runs.
 - **Guarding `test.fail()`:** a known-bug test "passes" on *any* failure,
   including a broken selector. `test:known-bugs:verify` removes the annotation
-  so you can confirm each failure lands on the bug assertion. All 8 were
+  so you can confirm each failure lands on the bug assertion. All 12 were
   checked this way.
 - **Build flakiness is handled precisely, not broadly:** `next/font/google`
   downloads Roboto during every build (FINDINGS A-11). The mutation script

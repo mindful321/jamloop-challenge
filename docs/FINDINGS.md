@@ -3,7 +3,7 @@
 Exploratory session on the JamLoop campaign app (commit `3f0e266`, production
 build, Chromium, en-US, America/Edmonton timezone).
 
-**The main findings are executable.** F-01 to F-05 (and A-1 to A-3) each have a reproduction in
+**The main findings are executable.** F-01 to F-05 (and A-1 to A-3, A-12) each have a reproduction in
 [`tests/known-bugs/known-bugs.spec.ts`](../tests/known-bugs/known-bugs.spec.ts),
 written as the behaviour we *want* and marked `test.fail()`. The suite is green
 today; the moment a bug is fixed its test reports *"expected to fail, but
@@ -221,6 +221,7 @@ Lower-severity items, kept brief. Those marked ▶ also have an executable test.
 
 | A-10 | **Input typed before hydration is silently discarded.** The forms are server-rendered, then React hydrates them; anything entered in between is wiped. In WebKit, filling the login form immediately after load and clicking *Sign In* yields "Username is required." even though the field visibly had text. Fast typists and password-manager autofill on slower devices are the likely real-world victims. Found only because the suite also runs in WebKit. | Functional / cross-browser | Low |
 | A-11 | **Builds depend on Google's servers.** `layout.tsx` uses `next/font/google`, which downloads Roboto during *every* build. During the mutation run (11 builds in ~8 min) several builds failed with `An error occurred in next/font … Cannot read properties of null`. The builds can't run offline or behind a restrictive firewall, and CI fails intermittently. `@fontsource/roboto` (a local copy of the same font) is **already in `package.json` but unused**, so the fix is to import it and drop `next/font/google`. | Build reliability | Medium |
+| A-12 ▶ | **Campaign geography is never checked against real places.** Found by manual exploratory testing, not by reading code. Country, State and City only have to be non-empty, and the ZIP is never compared with the state. In the running app, a campaign with Country `Florida` (a state), State `Narnia`, City `12345` and a Colorado ZIP (`80202`) saved with no warning and appears on the dashboard as targeting the country "Florida". Geography *is* the targeting: an ad system can't serve to a country called Florida, so the campaign would likely reach no one, or an unintended default, while the customer believes it's live. Suggested fix: Country and State as dropdowns (states depending on the country), and a ZIP-to-state check against reference data or an address-validation API. One test per field, so each part can be fixed and verified on its own. | Validation / targeting | Medium |
 
 ## Testability notes
 
