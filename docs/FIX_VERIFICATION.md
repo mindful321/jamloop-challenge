@@ -39,3 +39,12 @@ every regression test still passes.
   middleware for F-05).
 - Each fix runs against a fresh copy of the app in a temp folder; the source
   in this repo is never modified.
+- **Surprise failures are re-checked once.** A nightly CI run reported A-2 as
+  failed: with the fix applied, the unrelated "edit a campaign" test failed
+  too. The logs showed it timed out clicking a dashboard link on a slow
+  runner; the same test passed in the other 8 runs that night and on earlier
+  nights with the identical fix. Two changes followed: the page object now
+  waits for the link to hydrate before clicking (the root cause), and the
+  script now re-runs any unexpected failure once with the fix still applied.
+  A real side effect of a fix fails again; a timing hiccup doesn't, and is
+  reported as "flaky" instead of failing the fix.

@@ -202,6 +202,7 @@ function main() {
     let status;
     let flipped = [];
     let collateral = [];
+    let flaky = [];
     if (r.error) {
       status = "ERROR";
     } else {
@@ -209,11 +210,26 @@ function main() {
       // "collateral" = any OTHER test whose result changed (must be none).
       flipped = r.unexpected.filter((t) => t.finding === fix.id);
       collateral = r.unexpected.filter((t) => t.finding !== fix.id);
+
+      // A real side effect of the fix fails EVERY time; a timing hiccup on a
+      // slow runner doesn't. Re-run only the surprising tests, once, with the
+      // fix still applied, and keep only the failures that reproduce.
+      if (collateral.length) {
+        process.stdout.write(`(re-checking ${collateral.length} unexpected failure(s)) `);
+        const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // --grep matches the FULL name (group + title + tags), so no ^...$ anchors.
+        const grep = collateral.map((t) => escape(t.title)).join("|");
+        const again = harness.run(`${fix.id}-recheck`, ["--grep", grep]);
+        const stillFailing = again.error ? collateral : again.unexpected.filter((t) => t.finding !== fix.id);
+        flaky = collateral.filter((t) => !stillFailing.some((s) => s.title === t.title));
+        collateral = stillFailing;
+      }
       status = flipped.length === 1 && collateral.length === 0 ? "VERIFIED" : "FAILED";
     }
     console.log(`${status} (${r.seconds}s)${r.attempts > 1 ? ` after ${r.attempts} build attempts` : ""}`);
     if (collateral.length) console.log(`   also changed: ${collateral.map((t) => t.title).join("; ")}`);
-    rows.push({ ...fix, status, flipped, collateral, error: r.error, attempts: r.attempts });
+    if (flaky.length) console.log(`   flaky, passed on re-run: ${flaky.map((t) => t.title).join("; ")}`);
+    rows.push({ ...fix, status, flipped, collateral, flaky, error: r.error, attempts: r.attempts });
   }
 
   // Step 3: write the results table to fix-results/report.md.
@@ -227,6 +243,7 @@ function main() {
       : [
           r.flipped.length ? `flipped: "${r.flipped[0].title}"` : "flipped: nothing",
           r.collateral.length ? `ALSO changed: ${r.collateral.map((t) => `"${t.title}"`).join(", ")}` : "nothing else changed",
+          ...(r.flaky.length ? [`flaky (failed once, passed on re-run): ${r.flaky.map((t) => `"${t.title}"`).join(", ")}`] : []),
         ].join("<br>");
 
   harness.writeReport(

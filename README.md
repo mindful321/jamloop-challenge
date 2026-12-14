@@ -153,10 +153,12 @@ scripts/
   `@smoke` critical path in Safari's engine on every run. That's a deliberate
   cost/coverage trade-off, since the full suite in a second engine doubles
   runtime for mostly duplicate signal.
-- **Hydration-safe page objects:** forms are only filled after the page has
-  hydrated (`waitForHydration`). Without this, WebKit silently discards typed
-  input. See FINDINGS A-10, and testability note 7 for the `Secure` cookie
-  handling in http test runs.
+- **Hydration-safe page objects:** forms are only filled, and dashboard links
+  only clicked, after React has hydrated that exact element
+  (`waitForHydration`). Without this, WebKit silently discards typed input, and
+  on slow CI runners a link click could be lost (caught by a nightly run). See
+  FINDINGS A-10, and testability note 7 for the `Secure` cookie handling in
+  http test runs.
 - **Guarding `test.fail()`:** a known-bug test "passes" on *any* failure,
   including a broken selector. `test:known-bugs:verify` removes the annotation
   so you can confirm each failure lands on the bug assertion. All 12 were

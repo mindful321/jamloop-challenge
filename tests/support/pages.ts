@@ -21,13 +21,18 @@ import type { CampaignData } from "./data";
  * `networkidle`, but under parallel load the network goes quiet BEFORE React
  * finishes hydrating (a real flake, caught by --repeat-each). React attaches
  * `__reactProps$<id>` to every DOM node it hydrates, so we wait for exactly
- * that on the form's first input: its event handlers are now live.
+ * that on the element we're about to use: its event handlers are now live.
+ * The same applies to links: on slow CI runners a click on a dashboard link
+ * landed before hydration and the page never navigated (a nightly flake).
+ *
+ * @param selector CSS selector of the element the test is about to type into
+ *                 or click, e.g. "#login-form input".
  */
-export async function waitForHydration(page: Page, formSelector: string) {
-  await page.waitForFunction((selector) => {
-    const input = document.querySelector(`${selector} input`);
-    return !!input && Object.keys(input).some((key) => key.startsWith("__reactProps"));
-  }, formSelector);
+export async function waitForHydration(page: Page, selector: string) {
+  await page.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return !!el && Object.keys(el).some((key) => key.startsWith("__reactProps"));
+  }, selector);
 }
 
 /** The /login page: the username/password form and its error message. */
@@ -53,7 +58,7 @@ export class LoginPage {
   async goto() {
     await this.page.goto("/login");
     await expect(this.page.getByRole("heading", { name: "Welcome back!" })).toBeVisible();
-    await waitForHydration(this.page, "#login-form");
+    await waitForHydration(this.page, "#login-form input");
   }
 
   /** Types the credentials and clicks Sign In. (Doesn't check the result: tests do.) */
@@ -116,6 +121,8 @@ export class CampaignsPage {
 
   /** Clicks a campaign's name and waits for its edit page. */
   async open(name: string) {
+    // Wait until the dashboard's links are interactive before clicking (see waitForHydration).
+    await waitForHydration(this.page, 'table[aria-label="Campaigns Table"] a');
     await this.table.getByRole("link", { name, exact: true }).click();
     await expect(this.page.getByRole("heading", { name: "Edit campaign" })).toBeVisible();
   }
@@ -139,7 +146,7 @@ export class CampaignForm {
   static async gotoCreate(page: Page) {
     await page.goto("/customer/campaigns/create");
     await expect(page.getByRole("heading", { name: "Create a new campaign" })).toBeVisible();
-    await waitForHydration(page, "#create-campaign-form");
+    await waitForHydration(page, "#create-campaign-form input");
     return new CampaignForm(page, "create-campaign-form");
   }
 
@@ -147,7 +154,7 @@ export class CampaignForm {
   static async gotoEdit(page: Page, id: string) {
     await page.goto(`/customer/campaigns/${id}`);
     await expect(page.getByRole("heading", { name: "Edit campaign" })).toBeVisible();
-    await waitForHydration(page, "#update-campaign-form");
+    await waitForHydration(page, "#update-campaign-form input");
     return new CampaignForm(page, "update-campaign-form");
   }
 
