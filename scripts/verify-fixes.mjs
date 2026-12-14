@@ -220,9 +220,12 @@ function main() {
         // --grep matches the FULL name (group + title + tags), so no ^...$ anchors.
         const grep = collateral.map((t) => escape(t.title)).join("|");
         const again = harness.run(`${fix.id}-recheck`, ["--grep", grep]);
-        const stillFailing = again.error ? collateral : again.unexpected.filter((t) => t.finding !== fix.id);
-        flaky = collateral.filter((t) => !stillFailing.some((s) => s.title === t.title));
-        collateral = stillFailing;
+        // Match by full identity (project + file + group + name), not by name:
+        // same-named tests in different groups are different tests. If the
+        // re-check itself errors, assume every failure reproduced (stay strict).
+        const failedAgain = (t) => again.error || again.unexpected.some((s) => s.id === t.id);
+        flaky = collateral.filter((t) => !failedAgain(t));
+        collateral = collateral.filter(failedAgain);
       }
       status = flipped.length === 1 && collateral.length === 0 ? "VERIFIED" : "FAILED";
     }

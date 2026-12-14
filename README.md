@@ -4,6 +4,15 @@ Playwright + TypeScript end-to-end tests for the JamLoop campaign app, plus a
 quality findings report. The original app README is preserved at
 [`docs/APP_README.md`](docs/APP_README.md).
 
+> **About the "forked from" line:** GitHub shows this repository as forked from
+> `elenanenashev/jamloop-challenge`, but it was forked from
+> [`burketyler/jamloop-challenge`](https://github.com/burketyler/jamloop-challenge)
+> on Dec 10, 2026, and builds on its last commit (`3f0e266`). It contains none
+> of the other repository's commits. GitHub's public activity log shows the
+> original repository was made public again on Dec 11; a visibility change
+> splits existing public forks into a separate fork network, which is how this
+> fork (and others created before that date) ended up with a different parent.
+
 ## My approach
 
 Alongside the automated tests, I used the app like a customer would: logging

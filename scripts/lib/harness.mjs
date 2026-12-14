@@ -97,18 +97,7 @@ export function createHarness({ name, resultsDir, port }) {
       return { error: `no report produced (see ${resultsDir}/${label}.log)`, seconds, transient };
     }
     const report = JSON.parse(fs.readFileSync(jsonFile, "utf8"));
-    const unexpected = [];
-    const walk = (suite) => {
-      for (const spec of suite.specs ?? []) {
-        for (const t of spec.tests) {
-          if (t.status !== "unexpected") continue;
-          const finding = (t.annotations ?? []).find((a) => a.type === "finding")?.description;
-          unexpected.push({ title: spec.title, finding: finding?.split("#")[1]?.toUpperCase() });
-        }
-      }
-      for (const s of suite.suites ?? []) walk(s);
-    };
-    report.suites.forEach(walk);
+    const unexpected = collectUnexpected(report);
 
     // A run where nothing executed (e.g. the build broke, so the web server
     // never started) is an ERROR - never a pass, never a "survived".
@@ -143,6 +132,35 @@ export function createHarness({ name, resultsDir, port }) {
   }
 
   return { WORK, prepareWorkdir, removeWorkdir, resetSrc, applyEdits, run, writeReport };
+}
+
+/**
+ * Every test whose result was unexpected in a Playwright JSON report.
+ *
+ * `title` is the test's own name (for display and --grep). `id` is its full
+ * identity - browser project, file, describe groups and name - because names
+ * alone repeat: the tenant-isolation tests have identical names in the
+ * customerOne and customerTwo groups. (Raised by CodeRabbit in review.)
+ */
+export function collectUnexpected(report) {
+  const unexpected = [];
+  const walk = (suite, path) => {
+    const here = suite.title ? [...path, suite.title] : path;
+    for (const spec of suite.specs ?? []) {
+      for (const t of spec.tests) {
+        if (t.status !== "unexpected") continue;
+        const finding = (t.annotations ?? []).find((a) => a.type === "finding")?.description;
+        unexpected.push({
+          title: spec.title,
+          id: [t.projectName, ...here, spec.title].join(" › "),
+          finding: finding?.split("#")[1]?.toUpperCase(),
+        });
+      }
+    }
+    for (const s of suite.suites ?? []) walk(s, here);
+  };
+  for (const s of report.suites ?? []) walk(s, []);
+  return unexpected;
 }
 
 export function retryNote(rows) {
